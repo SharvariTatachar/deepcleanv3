@@ -7,6 +7,8 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
+from channel_names import canonical, to_detector_name, to_npz_name
+
 
 TARGET_CHANNEL = "H1:GDS-CALIB_STRAIN"
 
@@ -94,16 +96,6 @@ def load_channel_list(path: Path) -> list[str]:
     return channels
 
 
-def channel_to_npz_name(channel: str) -> str:
-    """
-    Convert:
-        H1:PEM-CS_ACC_PSL_TABLE1_Z_DQ
-    to:
-        H1_PEM_CS_ACC_PSL_TABLE1_Z_DQ.npz
-    """
-    return channel.replace(":", "_").replace("-", "_") + ".npz"
-
-
 def load_ranked_candidates(
     csv_path: Path,
     baseline_channels: list[str],
@@ -126,7 +118,9 @@ def load_ranked_candidates(
 
     df = df.copy()
 
-    df[channel_column] = df[channel_column].astype(str).str.strip()
+    # The coherence CSV names channels after their per-channel NPZ files
+    # (H1_ASC_..._DQ). Convert to the detector form used by the channel lists.
+    df[channel_column] = df[channel_column].astype(str).map(to_detector_name)
     df[coherence_column] = pd.to_numeric(
         df[coherence_column],
         errors="coerce",
@@ -139,18 +133,21 @@ def load_ranked_candidates(
     if require_status_ok and status_column in df.columns:
         df = df.loc[df[status_column].astype(str).str.lower() == "ok"].copy()
 
-    excluded = set(baseline_channels)
-    excluded.add(TARGET_CHANNEL)
+    # Compare format-independent keys so a baseline channel written in
+    # another format is still excluded.
+    excluded = {canonical(channel) for channel in baseline_channels}
+    excluded.add(canonical(TARGET_CHANNEL))
 
-    df = df.loc[~df[channel_column].isin(excluded)].copy()
+    keys = df[channel_column].map(canonical)
+    df = df.loc[~keys.isin(excluded)].copy()
 
     # Remove repeated channel rows.
-    df = df.drop_duplicates(subset=channel_column, keep="first")
+    df = df.loc[~df[channel_column].map(canonical).duplicated(keep="first")].copy()
 
     if npz_dir is not None:
         exists = df[channel_column].map(
             lambda channel: (
-                npz_dir / channel_to_npz_name(channel)
+                npz_dir / to_npz_name(channel)
             ).exists()
         )
 
@@ -225,11 +222,14 @@ def write_ini(
 ):
     output_path.parent.mkdir(parents=True, exist_ok=True)
 
-    # Preserve target as the first entry.
+    # Preserve target as the first entry and drop repeats in any format.
     ordered = []
+    seen = set()
 
     for channel in baseline_channels + added_channels:
-        if channel not in ordered:
+        key = canonical(channel)
+        if key not in seen:
+            seen.add(key)
             ordered.append(channel)
 
     with output_path.open("w") as file:
@@ -240,7 +240,10 @@ def write_ini(
 def main():
     args = parse_args()
 
-    baseline_channels = load_channel_list(args.baseline_ini)
+    baseline_channels = [
+        to_detector_name(channel)
+        for channel in load_channel_list(args.baseline_ini)
+    ]
 
     if baseline_channels[0] != TARGET_CHANNEL:
         raise ValueError(
