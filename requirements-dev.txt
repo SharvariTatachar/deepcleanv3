@@ -1,0 +1,4 @@
+# Tools for running the tests and lint checks (CI installs these too).
+pytest>=8
+ruff>=0.6
+black>=24
