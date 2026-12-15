@@ -43,6 +43,14 @@ def train(train_loader, model, criterion, device, optimizer, lr_scheduler,
         val_loader=None, max_epochs=10, logger=None, dynamic_channels=False,
         all_channels=None, baseline_channels=None, noisy_pool=None, channel_to_id=None): 
         
+        if dynamic_channels:
+            # DeepClean has a fixed number of input channels and this loop
+            # never selects a channel subset, so per-epoch channel sampling
+            # is not supported here. Use perchannelcnn/deepcleanhybrid.
+            raise NotImplementedError(
+                "dynamic_channels is not supported for DeepClean training"
+            )
+
         # If Logger is not given, create a default logger
         if logger is None:
             logger = Logger(outdir='train_dir', metrics=['loss'])
@@ -103,9 +111,6 @@ def train(train_loader, model, criterion, device, optimizer, lr_scheduler,
                         x_val = x_val.to(device, non_blocking=True)
                         tgt_val = tgt_val.to(device, non_blocking=True)
 
-                        if dynamic_channels:
-                            x_val = x_val[:, selected_idx_tensor, :]
-                       
                         with torch.amp.autocast('cuda', enabled=(device.type=="cuda")):
                             pred_val = model(x_val)
                             #pred_val = model(x_val, channel_ids).squeeze(1)
