@@ -1,29 +1,17 @@
 from pathlib import Path
 import warnings
 
-<<<<<<< HEAD:channel_coherence.py
 import numpy as np
 import pandas as pd
 from scipy.signal import coherence
-=======
-import numpy as np 
-from scipy.signal import coherence 
 
-channels = "irrchans.ini"
-data_path = "data/combined_data_updated.npz"
-
-fs = 2048                     # sampling rate
-fmin, fmax = 118, 124         # frequency band of interest
-nperseg = 1024                # Welch segment length
-target_channel = None         
->>>>>>> 35a5e30607919fdd4a607b3fe50e782148c56d3d:scripts/channel_coherence.py
+from channel_names import to_detector_name
 
 
 # --------------------------------------------------
 # Paths and settings
 # --------------------------------------------------
 
-<<<<<<< HEAD:channel_coherence.py
 data_dir = Path("data/dataset")
 target_file = data_dir / "H1_GDS_CALIB_STRAIN.npz"
 target_key = "ts"
@@ -33,17 +21,6 @@ fmin, fmax = 110, 130
 nperseg = 1024
 out_csv = Path("data/coherence_outputs/all_witness_coherence_110_130Hz.csv")
 
-=======
-chan_lst = load_channels(channels)
-print('done loading channels')
-target_channel = chan_lst[0]
-witness_channels = [ch for ch in chan_lst if ch != target_channel]
-
-data = np.load(data_path)
-print('done loading data')
-if target_channel not in data.files:
-    raise KeyError(f"Target channel {target_channel} not found in {data_path}")
->>>>>>> 35a5e30607919fdd4a607b3fe50e782148c56d3d:scripts/channel_coherence.py
 
 def load_timeseries(npz_path: Path, key: str = "ts") -> np.ndarray:
     """Load one 1D time series from an NPZ file."""
@@ -64,7 +41,6 @@ def load_timeseries(npz_path: Path, key: str = "ts") -> np.ndarray:
 
     return values
 
-<<<<<<< HEAD:channel_coherence.py
 
 # --------------------------------------------------
 # Load target strain
@@ -99,7 +75,9 @@ rows = []
 # --------------------------------------------------
 
 for index, witness_file in enumerate(witness_files, start=1):
-    channel_name = witness_file.stem
+    # Files are named in NPZ-key form (H1_ASC_..._DQ); record the channel in
+    # detector form (H1:ASC-..._DQ) so it matches the channel lists.
+    channel_name = to_detector_name(witness_file.stem)
 
     row = {
         "channel": channel_name,
@@ -221,17 +199,6 @@ df = (
         by=["_valid", "band_mean_coherence"],
         ascending=[False, False],
         na_position="last",
-=======
-    if len(witness) != len(strain):
-        print(f"Skipping {ch}: length mismatch ({len(witness)} vs {len(strain)})")
-        continue
-    print('wit: ', ch)
-    freqs, coh = coherence(
-        strain,
-        witness,
-        fs=fs,
-        nperseg=nperseg
->>>>>>> 35a5e30607919fdd4a607b3fe50e782148c56d3d:scripts/channel_coherence.py
     )
     .drop(columns="_valid")
     .reset_index(drop=True)
