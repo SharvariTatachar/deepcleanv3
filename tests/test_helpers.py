@@ -89,3 +89,49 @@ class TestGetDevice:
         monkeypatch.setattr(torch.cuda, "is_available", lambda: False)
         with caplog.at_level(logging.WARNING):
             assert utils.get_device("cuda:0").type == "cpu"
+
+
+class TestDeepCleanTrain:
+    def _loader(self, n=4, C=3, L=512):
+        x = torch.randn(n, C, L)
+        y = torch.randn(n, L)
+        return torch.utils.data.DataLoader(
+            torch.utils.data.TensorDataset(x, y), batch_size=2
+        )
+
+    def test_runs_with_validation(self, tmp_path, monkeypatch):
+        from deepclean.logger import Logger
+        from deepclean.model import utils
+        from deepclean.model.deepclean import DeepClean
+
+        monkeypatch.chdir(tmp_path)
+        model = DeepClean(3)
+        history = utils.train(
+            self._loader(),
+            model,
+            torch.nn.MSELoss(),
+            torch.device("cpu"),
+            torch.optim.Adam(model.parameters(), lr=1e-3),
+            None,
+            val_loader=self._loader(),
+            max_epochs=1,
+            logger=Logger(outdir="out", metrics=["loss"]),
+        )
+        assert len(history["train_loss"]) == 1
+        assert history["val_loss"][0] > 0
+
+    def test_dynamic_channels_not_supported(self):
+        from deepclean.model import utils
+        from deepclean.model.deepclean import DeepClean
+
+        model = DeepClean(3)
+        with pytest.raises(NotImplementedError):
+            utils.train(
+                self._loader(),
+                model,
+                torch.nn.MSELoss(),
+                torch.device("cpu"),
+                torch.optim.Adam(model.parameters()),
+                None,
+                dynamic_channels=True,
+            )

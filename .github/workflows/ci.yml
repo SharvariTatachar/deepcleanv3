@@ -50,7 +50,7 @@ jobs:
       - name: Install dependencies
         run: pip install -r requirements.txt -r requirements-dev.txt
       - name: Byte-compile all Python files
-        run: python -m compileall -q -x 'channel_coherence\.py|cls_sandbox' .
+        run: python -m compileall -q -x 'cls_sandbox' .
       - name: Import and config checks
         run: pytest tests/test_imports.py tests/test_configs.py
       - name: Unit tests
