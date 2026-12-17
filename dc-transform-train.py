@@ -138,6 +138,17 @@ def parse_cmd():
                         default=None, type=str)
     parser.add_argument('--log', help='Log file', type=str, default=None)
     parser.add_argument('--seed', type=int, default=0)
+
+    # channel aggregation arguments (see deepcleanhybrid/model/aggregation.py)
+    parser.add_argument('--aggregation', help='How to combine witness channels: '
+                        'mean (original), attn (attention pooling) or cls (CLS token)',
+                        type=str, default=None, choices=['mean', 'attn', 'cls'])
+    parser.add_argument('--agg-nhead', help='Attention heads for aggregation',
+                        type=int, default=None)
+    parser.add_argument('--agg-layers', help='Encoder layers for cls aggregation',
+                        type=int, default=None)
+    parser.add_argument('--agg-time-layers', help='Encoder layers over time after '
+                        'channel pooling (0 = off)', type=int, default=None)
     # cuda arguments
     parser.add_argument('--device', help='Device to use',
                         type=str, default=None)
@@ -211,7 +222,24 @@ def parse_cmd():
     if params.load_dataset is None and 'load_dataset' in c:
         params.load_dataset = c.getboolean('load_dataset')
 
+    if params.aggregation is None and 'aggregation' in c:
+        params.aggregation = c.get('aggregation')
+    if params.agg_nhead is None and 'agg_nhead' in c:
+        params.agg_nhead = c.getint('agg_nhead')
+    if params.agg_layers is None and 'agg_layers' in c:
+        params.agg_layers = c.getint('agg_layers')
+    if params.agg_time_layers is None and 'agg_time_layers' in c:
+        params.agg_time_layers = c.getint('agg_time_layers')
+
     # final fallbacks
+    if params.aggregation is None:
+        params.aggregation = 'mean'
+    if params.agg_nhead is None:
+        params.agg_nhead = 4
+    if params.agg_layers is None:
+        params.agg_layers = 1
+    if params.agg_time_layers is None:
+        params.agg_time_layers = 0
     if params.train_dir is None:
         params.train_dir = '.'
     if params.fs is None:
@@ -392,6 +420,17 @@ model = hy.HybridTransformerCNN(
     cnn_layers=7,
     n_iters=2,
     num_channel_ids=max(channel_to_id.values()) + 1,
+    aggregation=params.aggregation,
+    agg_nhead=params.agg_nhead,
+    agg_layers=params.agg_layers,
+    agg_time_layers=params.agg_time_layers,
+)
+logging.info(
+    "Channel aggregation: %s (heads=%d, cls layers=%d, time layers=%d)",
+    params.aggregation,
+    params.agg_nhead,
+    params.agg_layers,
+    params.agg_time_layers,
 )
 
 model = model.to(device)
@@ -425,7 +464,8 @@ for name, parameter in model.named_parameters():
     if not parameter.requires_grad:
         continue
 
-    if name.startswith("transformer."):
+    # Attention-based aggregation trains with the transformer learning rate.
+    if name.startswith(("transformer.", "aggregator.")):
         transformer_params.append(parameter)
     else:
         base_params.append(parameter)
@@ -485,6 +525,12 @@ run_data = {
     "dataset_file": params.dataset_file,
     "channels_file": channels_file,
     "n_witness_channels": len(all_channels),
+    "aggregation": {
+        "pooling": params.aggregation,
+        "nhead": params.agg_nhead,
+        "cls_layers": params.agg_layers,
+        "time_layers": params.agg_time_layers,
+    },
     "history": history,
 }
 

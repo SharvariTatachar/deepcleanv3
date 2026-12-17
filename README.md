@@ -22,6 +22,19 @@ The training entry point for the original DeepClean model is:
 python3 dc-train.py
 ```
 
+## Channel aggregation
+
+DC-T combines the witness-channel features into one vector per downsampled time step before the decoder. The method is set with `aggregation` (and the related keys below) in the `[config]` section of the `.ini`, or on the command line:
+
+| Option | Values | Meaning |
+| --- | --- | --- |
+| `--aggregation` | `mean` (default), `attn`, `cls` | `mean`: fixed average over channels (original DC-T). `attn`: learned, input-dependent weighted mean over channels; starts as exactly mean pooling. `cls`: a CLS token (initialised from the channel mean) plus a small transformer encoder over the channels. |
+| `--agg-time-layers` | int, default `0` | Transformer layers over downsampled time after channel pooling, so each step's aggregate can use the rest of the window. `0` turns it off. |
+| `--agg-nhead` | int, default `4` | Attention heads for aggregation. |
+| `--agg-layers` | int, default `1` | Encoder layers for `cls` pooling. |
+
+The defaults reproduce the original model, and old checkpoints still load. For `attn` and `cls`, `model.last_channel_weights` holds the per-channel weights `(B, Tds, C)` from the last forward pass. `scripts/agg_ablation.sh` runs all six variants over three seeds. The code is in `deepcleanhybrid/model/aggregation.py`.
+
 ## Repository Structure 
 ```
 deepcleanv3/

@@ -10,10 +10,7 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 PACKAGES = ["deepclean", "deepcleanhybrid", "perchannelcnn"]
 
 # Modules that need optional pieces which are not in the repo.
-OPTIONAL = {
-    # Imports cls_sandbox.nanotabicl, an unregistered git submodule.
-    "deepcleanhybrid.model.hybrid_agg": "cls_sandbox.nanotabicl.model",
-}
+OPTIONAL: dict[str, str] = {}
 
 
 def _modules():

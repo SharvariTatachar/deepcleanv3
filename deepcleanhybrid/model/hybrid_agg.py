@@ -6,7 +6,6 @@ import logging
 from . import channeltokentransformer as tt
 from . import perchannelcnn as pcc
 
-from cls_sandbox.nanotabicl.model import NanoTabICLv2
 
 debug_logger = logging.getLogger("debug_logger")
 debug_logger.setLevel(logging.INFO)

@@ -178,9 +178,6 @@ class TestHybridTransformerCNN:
 
 
 def test_hybrid_agg_output_shape():
-    # hybrid_agg imports cls_sandbox.nanotabicl, a git submodule that is not
-    # registered in .gitmodules, so it is often missing. Skip when absent.
-    pytest.importorskip("cls_sandbox.nanotabicl.model")
     from deepcleanhybrid.model.hybrid_agg import HybridTransformerCNN as AggModel
 
     model = AggModel(C=C, fs=FS, window_sec=WINDOW_SEC, num_channel_ids=10)
