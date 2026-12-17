@@ -15,6 +15,9 @@ import argparse
 from pathlib import Path
 import numpy as np
 
+from channel_names import canonical, to_detector_name
+
+
 def read_channel_list(path):
     channels = []
 
@@ -71,7 +74,7 @@ def read_coherence_csv(path):
                     nan_frac = np.nan
 
             rows.append({
-                "channel": r["channel"],
+                "channel": to_detector_name(r["channel"]),
                 "coherence": coh,
                 "band_nan_fraction": nan_frac,
             })
@@ -100,7 +103,7 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--coherence-csv", required=True)
     parser.add_argument("--out-dir", default="channel_sets")
-    parser.add_argument("--target", default="H1_GDS_CALIB_STRAIN")
+    parser.add_argument("--target", default="H1:GDS-CALIB_STRAIN")
     parser.add_argument("--baseline-k", type=int, default=35)
     parser.add_argument("--added-k", type=int, default=5)
     parser.add_argument("--seed", type=int, default=0)
@@ -116,15 +119,27 @@ def main():
 
     print(f"Valid coherence rows: {len(rows)}")
 
-    baseline_channels = read_channel_list(args.baseline_channels)
-    baseline_channels = [ch for ch in baseline_channels if ch != args.target]
-    baseline_set = set(baseline_channels)
+    args.target = to_detector_name(args.target)
+    target_key = canonical(args.target)
 
-    candidate_rows = [
-        r for r in rows
-        if r["channel"] not in baseline_set
-        and r["channel"] != args.target
+    # Compare format-independent keys: the coherence CSV uses NPZ-style
+    # names (H1_ASC_...) while channel lists use H1:ASC-..., so a plain
+    # string comparison let baseline channels back in as "added" channels.
+    baseline_channels = [
+        to_detector_name(ch)
+        for ch in read_channel_list(args.baseline_channels)
+        if canonical(ch) != target_key
     ]
+    baseline_keys = {canonical(ch) for ch in baseline_channels}
+
+    candidate_rows = []
+    seen = set(baseline_keys) | {target_key}
+    for r in rows:
+        key = canonical(r["channel"])
+        if key in seen:
+            continue
+        seen.add(key)
+        candidate_rows.append(r)
 
     print(f"Baseline channels: {len(baseline_channels)}")
     print(f"Candidate added channels: {len(candidate_rows)}")

@@ -29,6 +29,7 @@ networkx==3.5
 numpy==2.3.3
 optuna==4.9.0
 packaging==25.0
+pandas==2.3.3
 pillow==11.3.0
 pycparser==2.23
 pyerfa==2.0.1.5
@@ -49,3 +50,4 @@ tqdm==4.67.1
 typing_extensions==4.15.0
 tzlocal==5.3.1
 urllib3==2.5.0
+torch>=2.2

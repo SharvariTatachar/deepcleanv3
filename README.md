@@ -36,3 +36,16 @@ deepcleanv3/
 │── requirements.txt         ← virtual env requirements 
 
 ```
+
+## Tests
+
+Unit tests live in `tests/` and run on CPU with small synthetic signals, so no detector data or GPU is needed.
+
+```bash
+pip install -r requirements.txt -r requirements-dev.txt
+pytest                      # all tests
+pytest tests/test_models.py # one file
+ruff check . && black --check tests
+```
+
+GitHub Actions (`.github/workflows/ci.yml`) runs the same lint checks, import and config checks, and unit tests on every pull request and on pushes to `main`.

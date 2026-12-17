@@ -1,0 +1,21 @@
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-rfE"
+filterwarnings = [
+    # gwpy/astropy emit deprecation noise on import that is not ours to fix.
+    "ignore::DeprecationWarning",
+]
+
+[tool.ruff]
+target-version = "py312"
+extend-exclude = ["cls_sandbox"]
+
+[tool.ruff.lint]
+# Repo-wide we only fail on errors that break code: syntax errors, invalid
+# comparisons and undefined names. Full style rules run on tests/ only (see .github/workflows/ci.yml)
+# so the existing research code is not flagged wholesale.
+select = ["E9", "F63", "F7", "F82"]
+
+[tool.black]
+line-length = 88
+target-version = ["py312"]
