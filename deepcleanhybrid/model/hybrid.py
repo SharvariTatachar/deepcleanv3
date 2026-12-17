@@ -5,6 +5,7 @@ import math
 import logging 
 from . import channeltokentransformer as tt
 from . import perchannelcnn as pcc
+from .aggregation import ChannelAggregator
 
 debug_logger = logging.getLogger("debug_logger")
 debug_logger.setLevel(logging.INFO)
@@ -38,6 +39,15 @@ class HybridTransformerCNN(nn.Module):
 
         Epoch 10 onward:
             Full transformer, alpha = 1.
+
+    Channel aggregation (see aggregation.py):
+        aggregation:     "mean" (original), "attn" (learned-query attention
+                         pooling) or "cls" (CLS token + encoder over channels)
+        agg_nhead:       heads for the "attn"/"cls" pooling and time encoder
+        agg_layers:      encoder layers for "cls" pooling
+        agg_time_layers: encoder layers over downsampled time after pooling
+                         (0 = off)
+    The defaults reproduce the original mean-pooling model.
     """
 
     def __init__(
@@ -57,6 +67,10 @@ class HybridTransformerCNN(nn.Module):
         transformer_warmup_alpha: float = 0.01, 
         target_correction_ratio: float = 0.25,
         correction_head_freeze_epochs: int = 0, 
+        aggregation: str = "mean",
+        agg_nhead: int = 4,
+        agg_layers: int = 1,
+        agg_time_layers: int = 0,
     ):
         super().__init__()
 
@@ -89,6 +103,15 @@ class HybridTransformerCNN(nn.Module):
             d_model=d_model,
             nhead=nhead,
             num_layers=num_layers,
+        )
+
+        self.aggregator = ChannelAggregator(
+            d_model=d_model,
+            pooling=aggregation,
+            nhead=agg_nhead,
+            num_layers=agg_layers,
+            time_layers=agg_time_layers,
+            time_nhead=agg_nhead,
         )
 
         self.upsample = pcc.Upsampler()
@@ -140,6 +163,12 @@ class HybridTransformerCNN(nn.Module):
         # )
 
         # nn.init.zeros_(self.correction_head.bias)
+
+    @property
+    def last_channel_weights(self):
+        """Per-channel aggregation weights (B, Tds, C) from the last forward
+        pass, or None for mean pooling."""
+        return self.aggregator.last_channel_weights
 
     def set_epoch(self, epoch: int) -> None:
         """
@@ -348,20 +377,11 @@ class HybridTransformerCNN(nn.Module):
         self.last_Tds = Tds
 
         # ---------------------------------------------------------
-        # Restore convolutional feature shape
+        # Aggregate witness channels
         # ---------------------------------------------------------
-        # (B*Tds, C, F) -> (B, C, F, Tds)
-        z = (
-            mixed_bt
-            .view(B, Tds, C, F)
-            .permute(0, 2, 3, 1)
-            .contiguous()
-        )
-
-        # ---------------------------------------------------------
-        # Pool across witness channels
-        # ---------------------------------------------------------
-        z_pooled = z.mean(dim=1)  # (B, F, Tds)
+        # (B*Tds, C, F) -> (B, F, Tds). Mean pooling by default; see
+        # aggregation.py for the attention-based options.
+        z_pooled = self.aggregator(mixed_bt, B, Tds)
 
         # ---------------------------------------------------------
         # Upsample back to the original time resolution
