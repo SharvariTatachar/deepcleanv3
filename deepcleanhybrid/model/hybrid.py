@@ -66,8 +66,13 @@ class HybridTransformerCNN(nn.Module):
         self.n_iters = n_iters
         self.C = C
         self.fs = fs
+        self.window_sec = window_sec
         self.L = int(round(window_sec * fs))
         self.d_model = d_model
+        self.nhead = nhead
+        self.num_layers = num_layers
+        self.cnn_kernel = cnn_kernel
+        self.cnn_layers = cnn_layers
 
         # Epoch/ramp configuration
         self.current_epoch = 0

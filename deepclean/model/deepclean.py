@@ -19,7 +19,8 @@ class DeepClean(nn.Module):
     
     def __init__(self, in_channels):
         super().__init__()
-        
+        self.in_channels = in_channels
+
         self.input_conv = nn.Sequential(
             nn.Conv1d(in_channels, in_channels, kernel_size=7, stride=1, padding=3),
             nn.BatchNorm1d(in_channels),

@@ -4,7 +4,7 @@ set -euo pipefail
 cd /usr/scratch/statachar3/deepcleanv3
 source .venv_a6000_py311/bin/activate
 
-mkdir -p logs runs_longtrain
+mkdir -p logs
 
 GPUS=(0 1 2)
 SEED=0
@@ -34,8 +34,6 @@ run_one () {
         echo "Missing dataset: $dataset"
         return 0
     fi
-
-    mkdir -p "$run_dir"
 
     echo "Starting ${run_name} on GPU ${gpu}"
 
