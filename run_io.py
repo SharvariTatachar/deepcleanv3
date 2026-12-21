@@ -74,14 +74,38 @@ def default_slug(params):
     return "_".join(parts) if parts else None
 
 
-def resolve_train_dir(params, model_key):
-    if getattr(params, "train_dir", None):
-        Path(params.train_dir).mkdir(parents=True, exist_ok=True)
-        return params.train_dir
-
+def _run_type(params):
     run_type = getattr(params, "run_type", None) or "other"
     if run_type not in RUN_TYPES:
         raise ValueError(f"run_type must be one of {RUN_TYPES}, got {run_type!r}")
+    return run_type
+
+
+def _already_under_run_type(path):
+    parts = Path(path).parts
+    return len(parts) >= 2 and parts[0] == "runs" and parts[1] in RUN_TYPES
+
+
+def resolve_train_dir(params, model_key):
+    run_type = _run_type(params)
+    train_dir = getattr(params, "train_dir", None)
+
+    # A directory from the config (every configs/*.ini sets train_dir) is used
+    # as given, so existing readers of train_dir/ keep finding results.
+    # A --train-dir from a launcher is nested under runs/<run_type>/ unless it
+    # is already there.
+    if train_dir and getattr(params, "_train_dir_from_cli", False):
+        path = Path(train_dir)
+        if path.is_absolute() or _already_under_run_type(path):
+            path.mkdir(parents=True, exist_ok=True)
+            return str(path)
+        nested = Path("runs") / run_type / path
+        nested.mkdir(parents=True, exist_ok=True)
+        return str(nested)
+
+    if train_dir:
+        Path(train_dir).mkdir(parents=True, exist_ok=True)
+        return str(train_dir)
 
     stamp = datetime.now().strftime("%Y-%m-%d_%H%M%S")
     name = f"{stamp}_{_slugify(model_key)}"
@@ -120,7 +144,7 @@ def params_dict(params):
     skip = {"log"}
     out = {}
     for key, value in vars(params).items():
-        if key in skip:
+        if key in skip or key.startswith("_"):
             continue
         out[key] = jsonable(value)
     return out
@@ -233,7 +257,7 @@ def finish_run(params, history=None, model=None, extra=None):
         updates["history"] = history
     if model is not None:
         updates["model"] = model_config(model)
-        updates["model_name"] = model.__class__.__name__
+        updates["class_name"] = model.__class__.__name__
     if extra:
         updates.update(extra)
     return update_metadata(params.train_dir, **updates)

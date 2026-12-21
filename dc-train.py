@@ -276,11 +276,14 @@ def parse_cmd():
     parser.add_argument("--device", type=str, default=None)
 
     params = parser.parse_args()
+    params._train_dir_from_cli = params.train_dir is not None
 
     cfg = configparser.ConfigParser()
     cfg.read(params.config)
     c = cfg["config"]
 
+    if params.train_dir is None and "train_dir" in c:
+        params.train_dir = c.get("train_dir")
     if params.log is None and "log" in c:
         params.log = c.get("log")
     if params.device is None and "device" in c:

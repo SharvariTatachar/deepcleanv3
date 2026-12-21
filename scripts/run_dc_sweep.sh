@@ -5,7 +5,7 @@ cd /usr/scratch/statachar3/deepcleanv3
 
 source .venv_a6000_py311/bin/activate
 
-mkdir -p logs runs_channel_sweep
+mkdir -p logs
 
 GPUS=(0 1 2 3 4 5)
 SEEDS=(0 1 2)
@@ -45,8 +45,6 @@ run_one () {
         echo "Missing dataset: $dataset"
         return 1
     fi
-
-    mkdir -p "$run_dir"
 
     echo "Starting $run_name on GPU $gpu"
 

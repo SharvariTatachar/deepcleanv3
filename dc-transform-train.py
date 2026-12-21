@@ -145,6 +145,7 @@ def parse_cmd():
                         type=str, default=None)
     
     params = parser.parse_args()
+    params._train_dir_from_cli = params.train_dir is not None
 
     # load .ini
     cfg = configparser.ConfigParser()
@@ -152,6 +153,8 @@ def parse_cmd():
     c = cfg['config']
 
     # override missing CLI args from config file
+    if params.train_dir is None and 'train_dir' in c:
+        params.train_dir = c.get('train_dir')
     if params.log is None and 'log' in c:
         params.log = c.get('log')
     if params.device is None and 'device' in c:

@@ -39,7 +39,7 @@ def objective(trial):
     cnn_lr = 1e-3
     transformer_lr = 1e-3
 
-    run_dir = Path(f"runs_wd_sweep_stridefix/trial_{trial.number}_wd{wd:.0e}")
+    run_dir = Path("runs/hyperparam") / f"runs_wd_sweep_stridefix/trial_{trial.number}_wd{wd:.0e}"
     run_dir.mkdir(parents=True, exist_ok=True)
 
     json_path = run_dir / "dc_pcc_run.json"
@@ -58,6 +58,7 @@ def objective(trial):
             "--cnn-lr", str(cnn_lr),
             "--transformer-lr", str(transformer_lr),
             "--weight-decay", str(wd),
+            "--run-type", "hyperparam",
             "--train-dir", str(run_dir),
             "--log", "train.log",
         ]
